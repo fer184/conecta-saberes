@@ -1,0 +1,375 @@
+import React, { useState, useEffect } from 'react';
+import { Button } from "/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "/components/ui/card";
+import { Input } from "/components/ui/input";
+import { Label } from "/components/ui/label";
+
+interface Question {
+  id: number;
+  question: string;
+  options: string[];
+  correctAnswer: number;
+  category: 'cultura' | 'quimica';
+}
+
+interface User {
+  email: string;
+  password: string;
+  highScore: number;
+}
+
+const TriviaApp: React.FC = () => {
+  const [currentScreen, setCurrentScreen] = useState<'login' | 'register' | 'game' | 'gameover'>('login');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [score, setScore] = useState(0);
+  const [lives, setLives] = useState(3);
+  const [currentQuestion, setCurrentQuestion] = useState(0);
+  const [selectedAnswer, setSelectedAnswer] = useState<number | null>(null);
+  const [gameOver, setGameOver] = useState(false);
+  const [user, setUser] = useState<User | null>(null);
+
+  // Preguntas de cultura general y química
+  const questions: Question[] = [
+    {
+      id: 1,
+      question: "¿Cuál es el elemento químico más abundante en el universo?",
+      options: ["Hidrógeno", "Oxígeno", "Carbono", "Hierro"],
+      correctAnswer: 0,
+      category: 'quimica'
+    },
+    {
+      id: 2,
+      question: "¿En qué año llegó el hombre a la luna por primera vez?",
+      options: ["1969", "1972", "1958", "1984"],
+      correctAnswer: 0,
+      category: 'cultura'
+    },
+    {
+      id: 3,
+      question: "¿Cuál es la capital de Australia?",
+      options: ["Sídney", "Melbourne", "Canberra", "Perth"],
+      correctAnswer: 2,
+      category: 'cultura'
+    },
+    {
+      id: 4,
+      question: "¿Qué elemento tiene el símbolo químico 'Au'?",
+      options: ["Plata", "Oro", "Aluminio", "Argón"],
+      correctAnswer: 1,
+      category: 'quimica'
+    },
+    {
+      id: 5,
+      question: "¿Quién pintó 'La noche estrellada'?",
+      options: ["Pablo Picasso", "Vincent van Gogh", "Salvador Dalí", "Claude Monet"],
+      correctAnswer: 1,
+      category: 'cultura'
+    },
+    {
+      id: 6,
+      question: "¿Cuál es el pH del agua pura?",
+      options: ["5", "7", "8", "10"],
+      correctAnswer: 1,
+      category: 'quimica'
+    }
+  ];
+
+  const handleLogin = () => {
+    if (email && password) {
+      // Simulación de login (en una app real harías una petición a una API)
+      const savedUser = localStorage.getItem(`user_${email}`);
+      if (savedUser) {
+        const userData: User = JSON.parse(savedUser);
+        if (userData.password === password) {
+          setUser(userData);
+          setCurrentScreen('game');
+          startNewGame();
+        } else {
+          alert("Contraseña incorrecta");
+        }
+      } else {
+        alert("Usuario no encontrado");
+      }
+    }
+  };
+
+  const handleRegister = () => {
+    if (password !== confirmPassword) {
+      alert("Las contraseñas no coinciden");
+      return;
+    }
+    if (email && password) {
+      const newUser: User = {
+        email,
+        password,
+        highScore: 0
+      };
+      localStorage.setItem(`user_${email}`, JSON.stringify(newUser));
+      setUser(newUser);
+      setCurrentScreen('game');
+      startNewGame();
+    }
+  };
+
+  const startNewGame = () => {
+    setScore(0);
+    setLives(3);
+    setCurrentQuestion(0);
+    setSelectedAnswer(null);
+    setGameOver(false);
+  };
+
+  const handleAnswerSelect = (index: number) => {
+    setSelectedAnswer(index);
+  };
+
+  const submitAnswer = () => {
+    if (selectedAnswer === null) return;
+
+    const question = questions[currentQuestion];
+    if (selectedAnswer === question.correctAnswer) {
+      setScore(prev => prev + 10);
+    } else {
+      setLives(prev => prev - 1);
+    }
+
+    setTimeout(() => {
+      if (lives - (selectedAnswer !== question.correctAnswer ? 1 : 0) <= 0) {
+        endGame();
+      } else if (currentQuestion < questions.length - 1) {
+        setCurrentQuestion(prev => prev + 1);
+        setSelectedAnswer(null);
+      } else {
+        endGame();
+      }
+    }, 1000);
+  };
+
+  const endGame = () => {
+    setGameOver(true);
+    if (user && score > user.highScore) {
+      const updatedUser = { ...user, highScore: score };
+      setUser(updatedUser);
+      localStorage.setItem(`user_${user.email}`, JSON.stringify(updatedUser));
+    }
+    setCurrentScreen('gameover');
+  };
+
+  const getAnswerColor = (index: number) => {
+    if (selectedAnswer === null) return "bg-secondary hover:bg-secondary/80";
+    
+    const question = questions[currentQuestion];
+    if (index === question.correctAnswer) {
+      return "bg-green-500 text-white";
+    } else if (index === selectedAnswer && index !== question.correctAnswer) {
+      return "bg-red-500 text-white";
+    }
+    return "bg-secondary";
+  };
+
+  return (
+    <div className="min-h-screen bg-background text-foreground p-4">
+      <div className="max-w-4xl mx-auto">
+        {/* Logo y Header */}
+        <div className="text-center mb-8">
+          <div className="flex justify-center items-center mb-4">
+            <img 
+              src="https://placeholder-image-service.onrender.com/image/120x120?prompt=Educational%20trivia%20game%20logo%20with%20brain%20and%20chemistry%20flask&id=trivia-logo-1" 
+              alt="Logo de Trivia Educativa con cerebro y matraz de química" 
+              className="w-24 h-24 rounded-full"
+            />
+          </div>
+          <h1 className="text-4xl font-bold text-primary">Trivia Educativa</h1>
+          <p className="text-muted-foreground">Pon a prueba tus conocimientos</p>
+        </div>
+
+        {/* Pantalla de Login */}
+        {currentScreen === 'login' && (
+          <Card className="max-w-md mx-auto">
+            <CardHeader>
+              <CardTitle>Iniciar Sesión</CardTitle>
+              <CardDescription>Ingresa para comenzar a jugar</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="email">Email</Label>
+                <Input
+                  id="email"
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="tu@email.com"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="password">Contraseña</Label>
+                <Input
+                  id="password"
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                />
+              </div>
+              <Button onClick={handleLogin} className="w-full">
+                Iniciar Sesión
+              </Button>
+              <Button 
+                variant="outline" 
+                onClick={() => setCurrentScreen('register')}
+                className="w-full"
+              >
+                Crear Cuenta
+              </Button>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Pantalla de Registro */}
+        {currentScreen === 'register' && (
+          <Card className="max-w-md mx-auto">
+            <CardHeader>
+              <CardTitle>Crear Cuenta</CardTitle>
+              <CardDescription>Regístrate para comenzar a jugar</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="register-email">Email</Label>
+                <Input
+                  id="register-email"
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="tu@email.com"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="register-password">Contraseña</Label>
+                <Input
+                  id="register-password"
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="confirm-password">Confirmar Contraseña</Label>
+                <Input
+                  id="confirm-password"
+                  type="password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="••••••••"
+                />
+              </div>
+              <Button onClick={handleRegister} className="w-full">
+                Crear Cuenta
+              </Button>
+              <Button 
+                variant="outline" 
+                onClick={() => setCurrentScreen('login')}
+                className="w-full"
+              >
+                Volver a Login
+              </Button>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Pantalla de Juego */}
+        {currentScreen === 'game' && !gameOver && (
+          <Card>
+            <CardHeader>
+              <div className="flex justify-between items-center">
+                <div>
+                  <CardTitle>Pregunta {currentQuestion + 1} de {questions.length}</CardTitle>
+                  <CardDescription>Categoría: {questions[currentQuestion].category}</CardDescription>
+                </div>
+                <div className="flex items-center space-x-4">
+                  <div className="text-lg font-semibold text-primary">
+                    Puntuación: {score}
+                  </div>
+                  <div className="flex items-center space-x-1">
+                    {[...Array(3)].map((_, i) => (
+                      <div
+                        key={i}
+                        className={`w-6 h-6 rounded-full ${
+                          i < lives ? 'bg-red-500' : 'bg-gray-300'
+                        }`}
+                      />
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              <h2 className="text-2xl font-semibold text-center">
+                {questions[currentQuestion].question}
+              </h2>
+              
+              <div className="grid gap-3">
+                {questions[currentQuestion].options.map((option, index) => (
+                  <Button
+                    key={index}
+                    variant={selectedAnswer === index ? "default" : "outline"}
+                    className={`h-16 text-lg justify-start ${getAnswerColor(index)}`}
+                    onClick={() => handleAnswerSelect(index)}
+                    disabled={selectedAnswer !== null}
+                  >
+                    {option}
+                  </Button>
+                ))}
+              </div>
+
+              {selectedAnswer !== null && (
+                <Button onClick={submitAnswer} className="w-full">
+                  {currentQuestion < questions.length - 1 ? 'Siguiente Pregunta' : 'Finalizar'}
+                </Button>
+              )}
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Pantalla de Game Over */}
+        {currentScreen === 'gameover' && (
+          <Card className="max-w-md mx-auto">
+            <CardHeader>
+              <CardTitle className="text-center">¡Juego Terminado!</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-6 text-center">
+              <div className="text-6xl font-bold text-primary">{score}</div>
+              <p className="text-xl">Puntuación Final</p>
+              
+              {user && (
+                <div className="bg-muted p-4 rounded-lg">
+                  <p className="text-lg">Mejor Puntuación: {user.highScore}</p>
+                </div>
+              )}
+
+              <div className="space-y-3">
+                <Button onClick={() => {
+                  startNewGame();
+                  setCurrentScreen('game');
+                }} className="w-full">
+                  Jugar de Nuevo
+                </Button>
+                <Button 
+                  variant="outline" 
+                  onClick={() => setCurrentScreen('login')}
+                  className="w-full"
+                >
+                  Volver al Inicio
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+      </div>
+    </div>
+  );
+};
+
+export default TriviaApp;
